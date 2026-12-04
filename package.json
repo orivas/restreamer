@@ -9,7 +9,8 @@
   },
   "license": "Apache-2.0",
   "scripts": {
-    "start": "node ./src/start"
+    "start": "node ./src/start",
+    "test": "node test/VideoOptions.test.js"
   },
   "dependencies": {
     "ajv": "^6.5.4",

@@ -1,0 +1,31 @@
+# Restreamer with NVIDIA NVENC
+# Requires a Linux host with the NVIDIA driver (>= 570 for RTX 50xx) and the
+# NVIDIA Container Toolkit. Check first: docker run --rm --gpus all ubuntu nvidia-smi
+#
+#   docker compose -f docker-compose.nvidia.yml up -d --build
+services:
+  restreamer:
+    build: .
+    image: restreamer-nvenc:latest
+    container_name: restreamer
+    restart: unless-stopped
+    ports:
+      - "1935:1935"
+      - "8080:8080"
+    volumes:
+      - "./db:/restreamer/db"
+    environment:
+      - RS_USERNAME=admin
+      - RS_PASSWORD=datarhei
+      - RS_LOGLEVEL=3
+      - RS_TIMEZONE=UTC
+      - RS_SNAPSHOT_INTERVAL=1m
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,video,utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, video]

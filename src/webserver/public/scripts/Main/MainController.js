@@ -82,7 +82,7 @@ window.angular.module('Main').controller('mainController',
                 video: {
                     codec: 'copy',
                     preset: 'ultrafast',
-                    bitrate: 4096,
+                    bitrate: '4096',
                     profile: 'auto',
                     tune: 'none'
                 },
@@ -142,6 +142,93 @@ window.angular.module('Main').controller('mainController',
 
         $scope.optionalOutput = '';
 
+        /*
+         * Hardware encoding (NVENC) and custom video bitrate
+         */
+        $scope.hardware = {
+            nvenc: false,
+            gpu: ''
+        };
+
+        $scope.bitrateLimits = {
+            min: 100,
+            max: 200000
+        };
+
+        $scope.videoBitratePresets = [
+            {value: '32768', label: '32 Mbit/s'},
+            {value: '24576', label: '24 Mbit/s'},
+            {value: '20480', label: '20 Mbit/s'},
+            {value: '16384', label: '16 Mbit/s'},
+            {value: '12288', label: '12 Mbit/s'},
+            {value: '8192', label: '8 Mbit/s'},
+            {value: '6144', label: '6 Mbit/s'},
+            {value: '4096', label: '4 Mbit/s'},
+            {value: '2048', label: '2 Mbit/s'},
+            {value: '1024', label: '1 Mbit/s'},
+            {value: '512', label: '512 Kbit/s'},
+            {value: '256', label: '256 Kbit/s'}
+        ];
+
+        // GUI-only state, kept outside of reStreamerData because the server replaces that object
+        $scope.ui = {
+            videoBitrateSelect: '4096',
+            videoBitrateCustom: 4096,
+            videoBitrateInvalid: false
+        };
+
+        const isPresetBitrate = (value) => {
+            return $scope.videoBitratePresets.some((p) => p.value === String(value));
+        };
+
+        const syncBitrateUi = () => {
+            let bitrate = String($scope.reStreamerData.options.video.bitrate);
+            if(isPresetBitrate(bitrate)) {
+                $scope.ui.videoBitrateSelect = bitrate;
+            }
+            else {
+                $scope.ui.videoBitrateSelect = 'custom';
+                $scope.ui.videoBitrateCustom = parseInt(bitrate, 10) || 4096;
+            }
+        };
+
+        $scope.onVideoBitrateSelect = () => {
+            if($scope.ui.videoBitrateSelect === 'custom') {
+                $scope.ui.videoBitrateCustom = parseInt($scope.reStreamerData.options.video.bitrate, 10) || 4096;
+            }
+            $scope.onVideoBitrateCustom();
+        };
+
+        $scope.onVideoBitrateCustom = () => {
+            let value = $scope.ui.videoBitrateSelect;
+            if(value === 'custom') {
+                value = $scope.ui.videoBitrateCustom;
+            }
+
+            let bitrate = parseInt(value, 10);
+            $scope.ui.videoBitrateInvalid = !(Number.isInteger(bitrate) && bitrate >= $scope.bitrateLimits.min && bitrate <= $scope.bitrateLimits.max);
+            if(!$scope.ui.videoBitrateInvalid) {
+                $scope.reStreamerData.options.video.bitrate = String(bitrate);
+            }
+        };
+
+        const codecDefaults = {
+            h264: {preset: 'ultrafast', profile: 'auto', tune: 'none'},
+            h264_nvenc: {preset: 'p4', profile: 'high', tune: 'll'}
+        };
+
+        $scope.isNvenc = () => {
+            return $scope.reStreamerData.options.video.codec === 'h264_nvenc';
+        };
+
+        // presets, profiles and tunes differ between libx264 and NVENC
+        $scope.onVideoCodecChange = () => {
+            let defaults = codecDefaults[$scope.reStreamerData.options.video.codec];
+            if(defaults) {
+                Object.assign($scope.reStreamerData.options.video, defaults);
+            }
+        };
+
         $scope.showStartButton = (streamType) => {
             return ($scope.reStreamerData.states[streamType].type == 'disconnected');
         };
@@ -184,8 +271,12 @@ window.angular.module('Main').controller('mainController',
             ws.on('publicIp', (publicIp) => {
                 $rootScope.publicIp = publicIp;
             });
+            ws.on('hardware', (hardware) => {
+                $scope.hardware = hardware;
+            });
             ws.on('updateStreamData', (reStreamerData) => {
                 $scope.reStreamerData = reStreamerData;
+                syncBitrateUi();
                 if ($scope.showStopButton('repeatToOptionalOutput')) {
                     // checkbox
                     $scope.activateOptionalOutput = true;
@@ -221,6 +312,11 @@ window.angular.module('Main').controller('mainController',
             else {
                 $scope.nginxRepeatStreamInputInvalid = !inputRegex.test($scope.reStreamerData.addresses.srcAddress);
                 if($scope.nginxRepeatStreamInputInvalid) {
+                    return;
+                }
+
+                $scope.onVideoBitrateCustom();
+                if($scope.reStreamerData.options.video.codec !== 'copy' && $scope.ui.videoBitrateInvalid) {
                     return;
                 }
             }

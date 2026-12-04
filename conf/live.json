@@ -107,6 +107,32 @@
                     "-tune {tune}"
                 ]
             },
+            "video_codec_h264_nvenc": {
+                "inputOptions": [],
+                "outputOptions": [
+                    "-map 0:{videoid}",
+                    "-codec:v h264_nvenc",
+                    "-preset:v {preset}",
+                    "-rc:v cbr",
+                    "-b:v {bitrate}k",
+                    "-maxrate {bitrate}k",
+                    "-bufsize {bufsize}k",
+                    "-r {fps}",
+                    "-g {gop}",
+                    "-pix_fmt yuv420p",
+                    "-vsync 1"
+                ]
+            },
+            "video_codec_nvenc_profile": {
+                "outputOptions": [
+                    "-profile:v {profile}"
+                ]
+            },
+            "video_codec_nvenc_tune": {
+                "outputOptions": [
+                    "-tune:v {tune}"
+                ]
+            },
             "video_codec_hevc": {
                 "inputOptions": [],
                 "outputOptions": [

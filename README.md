@@ -1,3 +1,37 @@
+# Restreamer 0.6.8 + NVENC + bitrate custom
+
+Fork de [datarhei/restreamer v0.6.8](https://github.com/datarhei/restreamer/tree/v0.6.8) con:
+
+- **Bitrate de video personalizado**: opción *Custom...* en el selector de bitrate (100 – 200000 kbit/s), validado en el servidor.
+- **Codificación por GPU NVIDIA (NVENC)**: codec *H.264 (NVIDIA NVENC)* con presets `p1`–`p7`, tune `hq`/`ll`/`ull` y control de tasa CBR.
+  Al arrancar, el servidor hace una codificación de prueba y solo habilita NVENC si la GPU funciona dentro del contenedor.
+
+## Requisitos para NVENC
+
+- Host **Linux** (macOS no tiene drivers NVIDIA; Windows solo vía WSL2).
+- Driver NVIDIA **>= 570** (necesario para RTX 50xx, p. ej. RTX 5070).
+- [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
+  Comprobación: `docker run --rm --gpus all ubuntu nvidia-smi`
+
+## Arranque
+
+```sh
+docker compose -f docker-compose.nvidia.yml up -d --build
+docker logs restreamer | grep -i nvenc   # "NVENC available: NVIDIA GeForce RTX 5070, ..."
+```
+
+Interfaz en http://localhost:8080 (admin / datarhei por defecto).
+
+Sin GPU la imagen funciona igual que la original (libx264).
+
+## Tests
+
+```sh
+node test/VideoOptions.test.js
+```
+
+---
+
 # Restreamer
 
 Datarhei/Restreamer offers smart free video streaming. Stream H.264 video of IP cameras live to your website. Upload your live video on [YouTube-Live](https://www.youtube.com/), [IBM Watson](https://video.ibm.com/), [Twitch](https://www.twitch.tv/), [Vimeo](https://livestream.com/) or any other streaming solutions e.g. [Wowza-Streaming-Engine](https://www.wowza.com/). Our [Docker-Image](https://hub.docker.com/search/?q=restreamer&page=1&isAutomated=0&isOfficial=0&starCount=0&pullCount=0) is easy to install and runs on Linux, MacOS and Windows. Datarhei/Restreamer can be perfectly combined with single-board computers like [Raspberry Pi](https://www.raspberrypi.org/) and [Odroid](http://www.hardkernel.com/main/main.php). It is free (licensed under Apache 2.0) and you can use it for any purpose, private or commercial.  

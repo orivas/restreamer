@@ -36,10 +36,13 @@
         <tr>
             <td>Codec</td>
             <td>
-                <select class="select" ng-model="reStreamerData.options.video.codec">
+                <select class="select" ng-model="reStreamerData.options.video.codec" ng-change="onVideoCodecChange()">
                     <option value="copy" selected>copy</option>
-                    <option value="h264">H.264</option>
+                    <option value="h264">H.264 (CPU, libx264)</option>
+                    <option value="h264_nvenc" ng-disabled="!hardware.nvenc">H.264 (NVIDIA NVENC){{hardware.nvenc ? '' : ' - no GPU'}}</option>
                 </select>
+                <div class="small" ng-if="isNvenc() && hardware.gpu">GPU: {{hardware.gpu}}</div>
+                <div class="small text-danger" ng-if="isNvenc() && !hardware.nvenc">NVENC is not available on this host</div>
             </td>
             <td>
                 <select class="select" ng-model="reStreamerData.options.audio.codec">
@@ -53,7 +56,16 @@
         </tr><tr ng-if="reStreamerData.options.video.codec != 'copy' || (reStreamerData.options.audio.codec != 'copy' && reStreamerData.options.audio.codec != 'none' && reStreamerData.options.audio.codec != 'auto')">
             <td>Preset</td>
             <td>
-                <select class="select" ng-if="reStreamerData.options.video.codec != 'copy'" ng-model="reStreamerData.options.video.preset">
+                <select class="select" ng-if="isNvenc()" ng-model="reStreamerData.options.video.preset">
+                    <option value="p1">p1 (fastest)</option>
+                    <option value="p2">p2</option>
+                    <option value="p3">p3</option>
+                    <option value="p4">p4 (medium)</option>
+                    <option value="p5">p5</option>
+                    <option value="p6">p6</option>
+                    <option value="p7">p7 (best quality)</option>
+                </select>
+                <select class="select" ng-if="reStreamerData.options.video.codec == 'h264'" ng-model="reStreamerData.options.video.preset">
                     <option value="ultrafast" selected>ultrafast</option>
                     <option value="superfast">superfast</option>
                     <option value="veryfast">veryfast</option>
@@ -75,19 +87,20 @@
         </tr><tr ng-if="reStreamerData.options.video.codec != 'copy' || (reStreamerData.options.audio.codec != 'copy' && reStreamerData.options.audio.codec != 'none' && reStreamerData.options.audio.codec != 'auto')">
             <td>Bitrate</td>
             <td>
-                <select class="select" ng-if="reStreamerData.options.video.codec != 'copy'" ng-model="reStreamerData.options.video.bitrate">
-                    <option value="32768">32 Mbit/s</option>
-                    <option value="24576">24 Mbit/s</option>
-                    <option value="20480">20 Mbit/s</option>
-                    <option value="16384">16 Mbit/s</option>
-                    <option value="12288">12 Mbit/s</option>
-                    <option value="8192">8 Mbit/s</option>
-                    <option value="4096" selected>4 Mbit/s</option>
-                    <option value="2048">2 Mbit/s</option>
-                    <option value="1024">1 Mbit/s</option>
-                    <option value="512">512 Kbit/s</option>
-                    <option value="256">256 Kbit/s</option>
-                </select>
+                <div ng-if="reStreamerData.options.video.codec != 'copy'">
+                    <select class="select" ng-model="ui.videoBitrateSelect" ng-change="onVideoBitrateSelect()">
+                        <option ng-repeat="p in videoBitratePresets" value="{{p.value}}">{{p.label}}</option>
+                        <option value="custom">Custom...</option>
+                    </select>
+                    <span ng-if="ui.videoBitrateSelect == 'custom'">
+                        <input type="number" class="form-control input-sm" style="width:8em;display:inline-block"
+                               min="{{bitrateLimits.min}}" max="{{bitrateLimits.max}}" step="1"
+                               ng-model="ui.videoBitrateCustom" ng-change="onVideoBitrateCustom()"> kbit/s
+                        <div class="small text-danger" ng-if="ui.videoBitrateInvalid">
+                            Enter a whole number between {{bitrateLimits.min}} and {{bitrateLimits.max}} kbit/s
+                        </div>
+                    </span>
+                </div>
             </td>
             <td>
                 <select class="select" ng-if="reStreamerData.options.audio.codec != 'copy' && reStreamerData.options.audio.codec != 'none' && reStreamerData.options.audio.codec != 'auto'" ng-model="reStreamerData.options.audio.bitrate">
@@ -127,7 +140,13 @@
         </tr><tr ng-if="reStreamerData.options.video.codec != 'copy'">
             <td>Tune</td>
             <td>
-                <select class="select" ng-model="reStreamerData.options.video.tune">
+                <select class="select" ng-if="isNvenc()" ng-model="reStreamerData.options.video.tune">
+                    <option value="none">none</option>
+                    <option value="hq">hq (high quality)</option>
+                    <option value="ll">ll (low latency)</option>
+                    <option value="ull">ull (ultra low latency)</option>
+                </select>
+                <select class="select" ng-if="!isNvenc()" ng-model="reStreamerData.options.video.tune">
                     <option value="none" selected>none</option>
                     <option value="animation">animation</option>
                     <option value="fastdecode">fastdecode</option>

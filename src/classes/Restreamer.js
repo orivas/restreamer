@@ -11,6 +11,8 @@ const fs = require('fs');
 const config = require(path.join(global.__base, 'conf', 'live.json'));
 const logger = require('./Logger')('Restreamer');
 const WebsocketsController = require('./WebsocketsController');
+const VideoOptions = require('./VideoOptions');
+const Hardware = require('./Hardware');
 const FfmpegCommand = require('fluent-ffmpeg');
 const Q = require('q');
 const JsonDB = require('node-json-db');
@@ -219,6 +221,7 @@ class Restreamer {
         Restreamer.data.addresses = db.getData('/addresses');
         Restreamer.data.states = db.getData('/states');
         Restreamer.data.options = db.getData('/options');
+        Restreamer.data.options.video = VideoOptions.sanitize(Restreamer.data.options.video);
         Restreamer.data.userActions = db.getData('/userActions');
 
         Restreamer.writeToPlayerConfig();
@@ -398,16 +401,15 @@ class Restreamer {
                 };
 
                 if(streamType == 'repeatToLocalNginx') {
-                    if(Restreamer.data.options.video.codec == 'h264') {
-                        options.video.push('video_codec_h264');
+                    Restreamer.data.options.video = VideoOptions.sanitize(Restreamer.data.options.video);
+                    let encoder = VideoOptions.encoderOptions(Restreamer.data.options.video);
 
-                        if(Restreamer.data.options.video.profile != 'auto') {
-                            options.video.push('video_codec_h264_profile');
-                        }
+                    if(VideoOptions.isNvenc(Restreamer.data.options.video.codec) && Hardware.info.nvenc !== true) {
+                        return deferred.reject("NVENC is not available (no NVIDIA GPU or driver found in the container)");
+                    }
 
-                        if(Restreamer.data.options.video.tune != 'none') {
-                            options.video.push('video_codec_h264_tune');
-                        }
+                    if(encoder !== null) {
+                        options.video = options.video.concat(encoder);
                     }
                     else {
                         if(video.codec_name != 'h264') {
@@ -651,6 +653,7 @@ class Restreamer {
      * @param {Object} options
      */
     static updateOptions (options) {
+        options.video = VideoOptions.sanitize(options.video);
         Restreamer.data.options = options;
         Restreamer.writeToDB();
         Restreamer.updateStreamDataOnGui();
@@ -766,6 +769,7 @@ class Restreamer {
                 videoid: Restreamer.data.options.video.id,
                 preset: Restreamer.data.options.video.preset,
                 bitrate: Restreamer.data.options.video.bitrate,
+                bufsize: (parseInt(Restreamer.data.options.video.bitrate, 10) * 2) + '',
                 fps: Restreamer.data.options.video.fps,
                 gop: (parseInt(Restreamer.data.options.video.fps) * 2) + '',
                 profile: Restreamer.data.options.video.profile,
@@ -917,6 +921,7 @@ class Restreamer {
     static bindWebsocketEvents() {
         WebsocketsController.setConnectCallback((socket) => {
             socket.emit('publicIp', Restreamer.data.publicIp);
+            socket.emit('hardware', Hardware.info);
             socket.on('startStream', (options) => {
                 logger.debug('Got "startStream" event', options.streamType);
                 Restreamer.updateUserAction(options.streamType, 'start');

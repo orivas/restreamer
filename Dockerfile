@@ -2,14 +2,20 @@ ARG IMAGE=amd64/debian:10.4-slim
 
 FROM $IMAGE as builder
 
-MAINTAINER datarhei <info@datarhei.org>
+LABEL maintainer="datarhei <info@datarhei.org>"
 
-ARG NASM_VERSION=2.14.02
+# Debian 10 (buster) is end-of-life: its packages only live on archive.debian.org
+RUN sed -i -e 's|deb.debian.org|archive.debian.org|g' \
+           -e 's|security.debian.org|archive.debian.org|g' \
+           -e '/buster-updates/d' /etc/apt/sources.list
+
 ARG LAME_VERSION=3.100
 ARG FFMPEG_VERSION=4.3.1
 ARG NGINX_VERSION=1.18.0
 ARG NGINXRTMP_VERSION=1.2.1
 ARG NODE_VERSION=12.16.3
+# NVENC API headers. SDK 10 matches FFmpeg 4.3 and works with current drivers (RTX 50xx needs driver >= 570)
+ARG NVCODEC_VERSION=10.0.26.2
 
 ENV SRC="/usr/local/" \
     LD_LIBRARY_PATH="/usr/local/lib" \
@@ -24,16 +30,15 @@ RUN apt-get update && \
         libssl-dev \
         zlib1g-dev \
         libasound2-dev \
-        build-essential
+        build-essential \
+        nasm
 
-# nasm
+# nv-codec-headers (NVENC/NVDEC API, the driver itself comes from the host at runtime)
 RUN mkdir -p /dist && cd /dist && \
-    curl -OL "https://www.nasm.us/pub/nasm/releasebuilds/${NASM_VERSION}/nasm-${NASM_VERSION}.tar.xz" && \
-    tar -xvJ -f nasm-${NASM_VERSION}.tar.xz && \
-    cd nasm-${NASM_VERSION} && \
-    ./configure && \
-    make -j$(nproc) && \
-    make install
+    curl -L -o nv-codec-headers.tar.gz "https://github.com/FFmpeg/nv-codec-headers/archive/refs/tags/n${NVCODEC_VERSION}.tar.gz" && \
+    tar -xvz -f nv-codec-headers.tar.gz && \
+    cd nv-codec-headers-n${NVCODEC_VERSION} && \
+    make PREFIX="${SRC}" install
 
 # x264
 RUN mkdir -p /dist && cd /dist && \
@@ -73,6 +78,8 @@ RUN mkdir -p /dist && cd /dist && \
         --enable-libx264 \
         --enable-openssl \
         --enable-postproc \
+        --enable-ffnvcodec \
+        --enable-nvenc \
         --enable-small \
         --enable-static \
         --disable-debug \
@@ -102,6 +109,14 @@ RUN mkdir -p /dist && cd /dist && \
     cp -R lib /usr/local
 
 FROM $IMAGE
+
+RUN sed -i -e 's|deb.debian.org|archive.debian.org|g' \
+           -e 's|security.debian.org|archive.debian.org|g' \
+           -e '/buster-updates/d' /etc/apt/sources.list
+
+# NVIDIA Container Toolkit: mount the driver libraries needed for NVENC
+ENV NVIDIA_VISIBLE_DEVICES=all \
+    NVIDIA_DRIVER_CAPABILITIES=compute,video,utility
 
 COPY --from=builder /usr/local/bin /usr/local/bin
 COPY --from=builder /usr/local/nginx /usr/local/nginx

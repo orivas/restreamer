@@ -22,6 +22,7 @@ const logger = require('./classes/Logger')('start');
 const nginxrtmp = require('./classes/Nginxrtmp')(config);
 const Q = require('q');
 const Restreamer = require('./classes/Restreamer');
+const Hardware = require('./classes/Hardware');
 const RestreamerData = require('./classes/RestreamerData');
 const restreamerApp = require('./webserver/app');
 
@@ -60,6 +61,9 @@ nginxrtmp.start(process.env.RS_HTTPS == "true")
         Restreamer.getPublicIp();
         Restreamer.bindWebsocketEvents();
         return restreamerApp.startWebserver();
+    })
+    .then(() => {
+        return Hardware.detect();
     })
     .then(() => {
         return Q.fcall(Restreamer.restoreProcesses);
